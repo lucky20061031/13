@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>昼月·私语</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.5.0/fonts/remixicon.min.css">
+<script>tailwind.config={theme:{extend:{colors:{pri:'#7C3AED'}}}}</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{height:100vh;overflow:hidden;font-family:system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif}
+.scroll-none::-webkit-scrollbar{display:none}
+.scroll-none{-ms-overflow-style:none;scrollbar-width:none}
+.chat-left{border-radius:18px 18px 18px 5px}
+.chat-right{border-radius:18px 18px 5px 18px}
+input,textarea{outline:none}
+.modal-backdrop{backdrop-filter:blur(2px)}
+</style>
+</head>
+<body class="bg-gray-100 flex flex-col">
+<!--顶部导航栏 默认白色-->
+<header id="topNav" class="bg-white flex items-center justify-between px-4 h-14 shrink-0 border-b border-gray-200 shadow-sm">
+<div class="flex items-center gap-3 cursor-pointer" onclick="openPartnerSet()">
+<img id="partnerAvatar" src="https://picsum.photos/seed/lover/200" class="w-10 h-10 rounded-full object-cover border-2 border-gray-100">
+<div class="flex flex-col">
+<span id="partnerNick" class="text-gray-800 font-medium">心上人</span>
+<span id="partnerState" class="text-xs text-gray-500">在线</span>
+</div>
+</div>
+<div class="flex items-center gap-5">
+<i class="ri-file-text-3-line text-xl text-gray-600 hover:text-pri transition-colors cursor-pointer" onclick="openWordCardPanel()"></i>
+<i class="ri-settings-4-line text-xl text-gray-600 hover:text-pri transition-colors cursor-pointer" onclick="openGlobalSet()"></i>
+</div>
+</header>
+<!--聊天内容区域-->
+<main id="chatBox" class="flex-1 overflow-y-auto scroll-none px-3 py-3"></main>
+<!--引用回复提示栏-->
+<div id="replyTip" class="hidden bg-gray-50 border-t px-4 py-2 shrink-0 flex items-center justify-between">
+<div class="flex items-center gap-2 flex-1 truncate">
+<i class="ri-reply-fill text-gray-500"></i>
+<div class="truncate">
+<p id="replyUserName" class="text-xs text-gray-600"></p>
+<p id="replyText" class="text-sm text-gray-700 truncate"></p>
+</div>
+</div>
+<i class="ri-close-circle-line text-gray-500 cursor-pointer hover:text-gray-700" onclick="cancelReply()"></i>
+</div>
+<!--底部输入栏 默认白色-->
+<footer id="footNav" class="bg-white shrink-0 border-t border-gray-200 shadow-sm">
+<div class="flex border-b border-gray-100">
+<button class="flex-1 py-2.5 text-sm text-pri border-b-2 border-pri transition-colors" onclick="switchBottomTab(0)">聊天</button>
+<button class="flex-1 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors" onclick="switchBottomTab(1)">表情</button>
+<button class="flex-1 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors" onclick="switchBottomTab(2)">表情包</button>
+</div>
+<!--文字输入面板-->
+<div id="tab0" class="p-3 flex items-end gap-2">
+<textarea id="msgInput" rows="1" placeholder="输入私密消息..." class="flex-1 bg-gray-100 rounded-full px-4 py-2 text-sm resize-none max-h-28 focus:ring-2 focus:ring-pri/30 transition-all"></textarea>
+<button onclick="sendMyMessage()" class="w-10 h-10 rounded-full bg-pri text-white flex items-center justify-center hover:bg-pri/90 transition-colors"><i class="ri-send-plane-2-fill"></i></button>
+</div>
+<!--表情面板-->
+<div id="tab1" class="hidden p-3 h-44 overflow-y-auto scroll-none grid grid-cols-8 gap-2"></div>
+<!--表情包面板-->
+<div id="tab2" class="hidden p-3 h-44 overflow-y-auto scroll-none">
+<label class="block border-2 border-dashed border-gray-300 rounded-lg py-2.5 text-center text-sm text-gray-500 mb-3 cursor-pointer hover:border-pri transition-colors">
+<input type="file" accept="image/*" multiple class="hidden" onchange="uploadLocalEmoji(event)">
+<i class="ri-add-line mr-1"></i>导入本地图片表情包
+</label>
+<div id="emojiContainer" class="grid grid-cols-4 gap-2"></div>
+</div>
+</footer>
+
+<!--对方信息设置弹窗-->
+<div id="partnerPopup" class="fixed inset-0 bg-black/50 z-[999] hidden flex items-center justify-center p-4 modal-backdrop">
+<div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl">
+<div class="flex justify-end"><i class="ri-close-large-line text-xl cursor-pointer hover:text-gray-700" onclick="closePartnerSet()"></i></div>
+<div class="flex flex-col items-center my-4">
+<img id="bigPartnerAvatar" src="https://picsum.photos/seed/lover/200" class="w-28 h-28 rounded-full object-cover border-4 border-gray-100">
+<label class="mt-3 text-sm text-gray-600 bg-gray-100 px-4 py-1.5 rounded-lg cursor-pointer hover:bg-gray-200 transition-colors">
+<input type="file" accept="image/*" class="hidden" onchange="editPartnerAvatar(event)">更换对方头像
+</label>
+</div>
+<div class="mb-3">
+<p class="text-sm text-gray-700 mb-1">对方昵称</p>
+<input id="setPartnerName" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all" placeholder="填写昵称">
+</div>
+<div class="mb-4">
+<p class="text-sm text-gray-700 mb-1">在线状态</p>
+<input id="setPartnerState" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all" placeholder="例如：忙碌、离线、正在输入">
+</div>
+<button onclick="savePartnerInfo()" class="w-full bg-pri text-white py-2.5 rounded-lg hover:bg-pri/90 transition-colors">保存修改</button>
+</div>
+</div>
+
+<!--字卡管理弹窗-->
+<div id="wordCardPopup" class="fixed inset-0 bg-black/50 z-[999] hidden flex items-center justify-center p-4 modal-backdrop">
+<div class="bg-white w-full max-w-md rounded-2xl flex flex-col max-h-[90vh] shadow-2xl">
+<div class="p-4 border-b flex justify-between items-center">
+<h3 class="font-semibold text-gray-800">智能回复字卡库</h3>
+<i class="ri-close-large-line text-xl cursor-pointer hover:text-gray-700" onclick="closeWordCardPanel()"></i>
+</div>
+<div class="flex border-b">
+<button class="flex-1 py-2.5 text-sm text-pri border-b-2 border-pri transition-colors" onclick="switchWordTab(0)">分组管理</button>
+<button class="flex-1 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors" onclick="switchWordTab(1)">字卡列表</button>
+<button class="flex-1 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors" onclick="switchWordTab(2)">回复参数</button>
+</div>
+<!--分组管理-->
+<div id="wordTab0" class="flex-1 overflow-y-auto scroll-none p-4">
+<div class="flex gap-2 mb-4">
+<input id="newGroupInput" class="flex-1 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all" placeholder="新建字卡分组名称">
+<button onclick="createWordGroup()" class="bg-pri text-white px-3 py-2 rounded-lg hover:bg-pri/90 transition-colors">创建</button>
+</div>
+<div id="groupShowList" class="space-y-2.5"></div>
+</div>
+<!--字卡列表-->
+<div id="wordTab1" class="hidden flex-1 overflow-y-auto scroll-none p-4">
+<div class="flex gap-2 mb-4">
+<select id="chooseWordGroup" class="flex-1 border rounded-lg px-2 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all" onchange="refreshWordList()"></select>
+<button onclick="openBatchWordImport()" class="bg-gray-200 px-3 py-2 rounded-lg text-sm hover:bg-gray-300 transition-colors">批量导入</button>
+</div>
+<div class="flex gap-2 mb-4">
+<input id="addSingleWord" class="flex-1 border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all" placeholder="添加单条回复字卡">
+<button onclick="addOneWordCard()" class="bg-pri text-white px-3 py-2 rounded-lg hover:bg-pri/90 transition-colors">添加</button>
+</div>
+<div id="wordShowList" class="space-y-2.5"></div>
+<!--批量导入弹窗-->
+<div id="batchWordPop" class="hidden absolute inset-0 bg-black/50 flex items-center justify-center p-4 modal-backdrop">
+<div class="bg-white w-full max-w-sm rounded-xl p-4 shadow-2xl">
+<h4 class="text-sm font-medium mb-2">批量导入（每行一条，自动查重）</h4>
+<textarea id="batchWordText" rows="8" class="w-full border rounded-lg p-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all mb-3" placeholder="在此粘贴所有字卡内容..."></textarea>
+<div class="flex gap-2">
+<button onclick="closeBatchWord()" class="flex-1 bg-gray-200 py-2 rounded-lg hover:bg-gray-300 transition-colors">取消</button>
+<button onclick="confirmBatchAddWord()" class="flex-1 bg-pri text-white py-2 rounded-lg hover:bg-pri/90 transition-colors">确认导入</button>
+</div>
+</div>
+</div>
+</div>
+<!--回复时长&条数设置-->
+<div id="wordTab2" class="hidden flex-1 overflow-y-auto scroll-none p-4 space-y-5">
+<div>
+<p class="text-sm text-gray-700 mb-2">自动回复条数范围</p>
+<div class="flex items-center gap-3">
+<input type="number" id="replyMinCount" value="1" min="1" max="10" class="w-16 border rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-pri/30 transition-all">
+<span>~</span>
+<input type="number" id="replyMaxCount" value="3" min="1" max="10" class="w-16 border rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-pri/30 transition-all">
+<span class="text-sm text-gray-500">条</span>
+</div>
+</div>
+<div>
+<p class="text-sm text-gray-700 mb-2">最快回复速度（秒）</p>
+<input type="number" id="fastReplyTime" value="2" min="1" max="300" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all">
+</div>
+<div>
+<p class="text-sm text-gray-700 mb-2">最慢回复速度（分钟）</p>
+<input type="number" id="slowReplyTime" value="3" min="1" max="60" class="w-full border rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-pri/30 transition-all">
+</div>
+<button onclick="saveReplyConfig()" class="w-full bg-pri text-white py-2.5 rounded-lg hover:bg-pri/90 transition-colors mt-2">保存自动回复配置</button>
+</div>
+</div>
+</div>
+
+<!--全局设置&皮肤&数据管理弹窗-->
+<div id="globalSetPopup" class="fixed inset-0 bg-black/50 z-[999] hidden flex items-center justify-center p-4 modal-backdrop">
+<div class="bg-white w-full max-w-md rounded-2xl flex flex-col max-h-[90vh] shadow-2xl">
+<div class="p-4 border-b flex justify-between items-center">
+<h3 class="font-semibold text-gray-800">全局设置 & 数据管理</h3>
+<i class="ri-close-large-line text-xl cursor-pointer hover:text-gray-700" onclick="closeGlobalSet()"></i>
+</div>
+<div class="flex-1 overflow-y-auto scroll-none p-4 space-y-6">
+<!--个人信息设置-->
+<div>
+<p class="text-sm font-medium text-gray-700 mb-3">我的个人信息</p>
+<div class="flex items-center justify-between mb-3">
+<span class="text-sm text-gray-600">我的头像</span>
+<div class="flex items-center gap-2">
+<img id="myHeadAvatar" src="https://picsum.photos/seed/me/200" class="w-10 h-10 rounded-full object-cover border-2 border-gray-100">
+<label class="text-sm text-gray-500 bg-gray-100 px-2 py-1 rounded cursor-pointer hover:bg-gray-200 transition-colors">
+<input type="file" accept="image/*" class="hidden" onchange="changeMyAvatar(event)">更换
+</label>
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-sm text-gray-600">我的昵称</span>
+<input id="myNickName" class="w-28 border rounded px-2 py-1.5 text-sm focus:ring-2 focus:ring-pri/30 transition-all">
+</div>
+</div>
+<!--自定义皮肤配色-->
+<div>
+<p class="text-sm font-medium text-gray-700 mb-3">界面自定义皮肤</p>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<span class="text-sm text-gray-600">主题主色调</span>
+<div class="flex gap-2">
+<button onclick="setThemeColor('#7C3AED')" class="w-7 h-7 rounded-full bg-violet-600 border-2 border-white shadow"></button>
+<button onclick="setThemeColor('#EC4899')" class="w-7 h-7 rounded-full bg-pink-500 border-2 border-white shadow"></button>
+<button onclick="setThemeColor('#3B82F6')" class="w-7 h-7 rounded-full bg-blue-500 border-2 border-white shadow"></button>
+<button onclick="setThemeColor('#10B981')" class="w-7 h-7 rounded-full bg-emerald-500 border-2 border-white shadow"></button>
+<input type="color" id="themeMainColor" value="#7C3AED" onchange="updateThemeColor()" class="w-7 h-7 rounded cursor-pointer">
+</div>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-sm text-gray-600">顶部导航栏颜色</span>
+<input type="color" id="topNavColor" value="#ffffff" onchange="refreshSkinStyle()" class="w-7 h-7 rounded cursor-pointer">
+</div>
+<div class="flex items-center justify-between">
+<span class="text-sm text-gray-600">底部输入栏颜色</span>
+<input type="color" id="footNavColor" value="#ffffff" onchange="refreshSkinStyle()" class="w-7 h-7 rounded cursor-pointer">
+</div>
+<div class="flex items-center justify-between">
+<span class="text-sm text-gray-600">聊天页面背景色</span>
+<input type="color" id="chatBgTheme" value="#f3f4f6" onchange="refreshSkinStyle()" class="w-7 h-7 rounded cursor-pointer">
+</div>
+</div>
+</div>
+<!--数据导入导出-->
+<div>
+<p class="text-sm font-medium text-gray-700 mb-3">本地数据备份（全部存储数据）</p>
+<button onclick="exportAllLocalData()" class="w-full bg-emerald-500 text-white py-2.5 rounded-lg mb-3 hover:bg-emerald-600 transition-colors flex items-center justify-center">
+<i class="ri-download-line mr-2"></i>导出全部数据备份
+</button>
+<label class="block w-full bg-blue-500 text-white py-2.5 rounded-lg text-center cursor-pointer mb-3 hover:bg-blue-600 transition-colors flex items-center justify-center">
+<input type="file" accept=".json" class="hidden" onchange="importAllLocalData(event)">
+<i class="ri-upload-2-line mr-2"></i>导入备份数据恢复
+</label>
+<button onclick="clearAllBrowserData()" class="w-full bg-red-500 text-white py-2.5 rounded-lg hover:bg-red-600 transition-colors flex items-center justify-center">
+<i class="ri-delete-bin-line mr-2"></i>清空浏览器所有聊天数据
+</button>
+</div>
+</div>
+<div class="p-4 border-t">
+<button onclick="saveAllGlobalSetting()" class="w-full bg-pri text-white py-2.5 rounded-lg hover:bg-pri/90 transition-colors">保存全部设置</button>
+</div>
+</div>
+</div>
+
+<script>
+//全局变量
+let chatDB,nowSelectGroup="defaultGroup",replyMsgId=null,timerAutoReply=null;
+const DB_NAME="ZhouYueSiYuFinalDB",DB_VERSION=3;
+const baseEmojiList=["😀","😃","😄","😁","😆","😅","🤣","😂","🙂","🙃","😉","😊","😇","🥰","😍","🤩","😘","😗","😚","😙","😋","😛","😜","🤪","😝","🤑","🤗","🤭","🤫","🤔","🤐","🤨","😐","😑","😶","😏","😒","🙄","😬","🤥","😌","😔","😪","🤤","😴","😷","🤒","🤕","🤢","🤮","🤧","🥵","🥶","🥴","😵","🤯","🤠","🥳","😎","🤓","🧐","😕","😟","🙁","☹️","😮","😯","😲","😳","🥺","😦","😧","😨","😰","😥","😢","😭","😱","😖","😣","😞","😓","😩","😫","🥱","😤","😡","😠","🤬","😈","👿","💀","☠️","💩","🤡","👹","👺","👻","👽","👾","🤖","😺","😸","😹","😻","😼","😽","🙀","😿","😾","🙌","👏","🤝","👍","👎","👊","✊","🤛","🤜","🤞","✌️","🤘","👌","🤏","👈","👉","👆","👇","☝️","✋","🤚","🖐️","🖖","👋","🤙","💪","🖕","✍️","🙏","💍","💄","💋","👄","👅","👂","👃","👁️","👀","🧠","🦴","🦷","👤","👥","👶","👧","👩","👨","👱‍♀️","👱","👴","👵","👲","👳‍♀️","👳","👷‍♀️","👷","👮‍♀️","👮","👩‍⚕️","👨‍⚕️","👩‍🌾","👨‍🌾","👩‍🍳","👨‍🍳","👩‍🎓","👨‍🎓","👩‍🎤","👨‍🎤","👩‍🏫","👨‍🏫","👩‍🏭","👨‍🏭","👩‍💻","👨‍💻","👩‍💼","👨‍💼","👩‍🔧","👨‍🔧","👩‍🔬","👨‍🔬","👩‍🎨","👨‍🎨","👩‍🚒","👨‍🚒","👩‍✈️","👨‍✈️","👩‍🚀","👨‍🚀","👩‍⚖️","👨‍⚖️","👰‍♀️","🤵","👸","🤴","🥷","🦸‍♀️","🦸","🦹‍♀️","🦹","🧙‍♀️","🧙","🧝‍♀️","🧝","🧛‍♀️","🧛","🧟‍♀️","🧟","🧞‍♀️","🧞","🧜‍♀️","🧜","🧚‍♀️","🧚","👼","🤰","🤱","🙇‍♀️","🙇","💁‍♀️","💁","🙅‍♀️","🙅","🙆‍♀️","🙆","🙋‍♀️","🙋","🤦‍♀️","🤦","🤷‍♀️","🤷","🙎‍♀️","🙎","🙍‍♀️","🙍","💇‍♀️","💇","💆‍♀️","💆","🧖‍♀️","🧖","💅","🤳","💃","🕺","👯‍♀️","👯","🕴️","🚶‍♀️","🚶","🏃‍♀️","🏃","🧎‍♀️","🧎","🧍‍♀️","🧍","👫","👭","👬","💏","💑","👨‍❤️‍👨","👩‍❤️‍👩","👨‍❤️‍💋‍👨","👩‍❤️‍💋‍👩","👪","👨‍👩‍👧","👨‍👩‍👧‍👦","👨‍👩‍👦‍👦","👨‍👩‍👧‍👧","👩‍👩‍👦","👩‍👩‍👧","👩‍👩‍👧‍👦","👩‍👩‍👦‍👦","👩‍👩‍👧‍👧","👨‍👨‍👦","👨‍👨‍👧","👨‍👨‍👧‍👦","👨‍👨‍👦‍👦","👨‍👨‍👧‍👧","👩‍👦","👩‍👧","👩‍👧‍👦","👩‍👦‍👦","👩‍👧‍👧","👨‍👦","👨‍👧","👨‍👧‍👦","👨‍👦‍👦","👨‍👧‍👧","🗣️","👤","👥","🫂","👚","👕","👖","🧣","🧤","🧥","🧦","👗","👘","🥻","🩱","🩲","🩳","👙","👜","👝","🛍️","🎒","👞","👟","🥾","🥿","👠","👡","👢","👑","👒","🎩","🎓","🧢","⛑️","📿","💄","💍","💎","🔔","🎀","🎁","🎈","🎉","🎊","🎋","🎍","🎎","🎏","🎐","🎑","🧧","🎀","🎁","🎂","🎃","🎄","🎆","🎇","🎈","🎉","🎊","🎋","🎍","🎎","🎏","🎐","🎑","🧧","❤️","🧡","💛","💚","💙","💜","🖤","🤍","🤎","💔","❣️","💕","💞","💓","💗","💖","💘","💝","💟","☮️","✝️","☪️","🕉️","☸️","✡️","🔯","🕎","☯️","☦️","🛐","⛎","♈","♉","♊","♋","♌","♍","♎","♏","♐","♑","♒","♓","🆔","⚛️","🉑","☢️","☣️","📴","📳","🈶","🈚","🈸","🈺","🈷️","🈹","🈲","🅰️","🅱️","🆎","🆑","🆘","🆙","🆚","🉐","💮","㊙️","㊗️","🈴","🈵","🈯","🈳","🈲","🉐","🅾️","💠","Ⓜ️","🏧","🚾","♿","🅿️","🈂️","🛂","🛃","🛄","🛅","🚼","🚻","🚹","🚺","🚭","🚯","🚱","🚳","🚷","🚸","⛔","🚫","❌","⭕","✅","☑️","✔️","❎","➖","➕","➗","✖️","💯","💢","💥","💫","💦","💨","🕳️","💣","💤","💬","👁️‍🗨️","🗨️","🗯️","💭","💡","🔇","🔈","🔉","🔊","🔔","🔕","📢","📣","📯","🔔","🎵","🎶","🎼","🎤","🎹","🎷","🎺","🎸","🥁","🎻","🪕","🎬","🎞️","🎟️","🎫","🎪","🎭","🎮","🎰","🎲","🧩","♟️","🎯","🎳","🎱","🏓","🏸","🥅","🏒","🏑","🏏","🥍","🏀","⚽","⚾","🥎","🎾","🥏","🏐","🏈","🏉","🥊","🥋","🎽","⛸️","🥌","🛷","🎿","🏂","🏋️‍♀️","🏋️","🤼‍♀️","🤼","🤸‍♀️","🤸","🤺","🤾‍♀️","🤾","🏌️‍♀️","🏌️","🏄‍♀️","🏄","🏊‍♀️","🏊","🤽‍♀️","🤽","🚣‍♀️","🚣","🧘‍♀️","🧘","🏇","🧗‍♀️","🧗","🚵‍♀️","🚵","🚴‍♀️","🚴","🏆","🥇","🥈","🥉","🏅","🎖️","🏵️","🎗️","📿","🏅","🎖️","🎗️","🎟️","🎫","🎪","🎭","🎮","🎰","🎲","🧩","♟️","🎯","🎳","🎱","🏓","🏸","🥅","🏒","🏑","🏏","🥍","🏀","⚽","⚾","🥎","🎾","🥏","🏐","🏈","🏉","🥊","🥋","🎽","⛸️","🥌","🛷","🎿","🏂","🏋️‍♀️","🏋️","🤼‍♀️","🤼","🤸‍♀️","🤸","🤺","🤾‍♀️","🤾","🏌️‍♀️","🏌️","🏄‍♀️","🏄","🏊‍♀️","🏊","🤽‍♀️","🤽","🚣‍♀️","🚣","🧘‍♀️","🧘","🏇","🧗‍♀️","🧗","🚵‍♀️","🚵","🚴‍♀️","🚴","🏆","🥇","🥈","🥉","🏅","🎖️","🏵️","🎗️"];
+
+//初始化IndexedDB 超大容量 不受前端内存限制
+function initChatDB(){return new Promise((res,rej)=>{let openReq=indexedDB.open(DB_NAME,DB_VERSION);openReq.onerror=()=>rej();openReq.onsuccess=()=>{chatDB=openReq.result;res()};openReq.onupgradeneeded=e=>{let db=e.target.result;if(!db.objectStoreNames.contains("chatMsg")){let msgStore=db.createObjectStore("chatMsg",{keyPath:"id",autoIncrement:true});msgStore.createIndex("createTime","createTime",{unique:false});}if(!db.objectStoreNames.contains("wordGroup")){let groupStore=db.createObjectStore("wordGroup",{keyPath:"gid"});groupStore.transaction.oncomplete=()=>{let tran=db.transaction("wordGroup","readwrite");tran.objectStore("wordGroup").add({gid:"defaultGroup",gname:"默认分组"});};}if(!db.objectStoreNames.contains("wordCard")){let wordStore=db.createObjectStore("wordCard",{keyPath:"wid",autoIncrement:true});wordStore.createIndex("groupID","groupID");wordStore.createIndex("cardText","cardText",{unique:true});}if(!db.objectStoreNames.contains("localEmoji"))db.createObjectStore("localEmoji",{keyPath:"eid",autoIncrement:true});if(!db.objectStoreNames.contains("userConfig"))db.createObjectStore("userConfig",{keyPath:"cfgKey"});}})}
+
+//数据库通用操作
+function dbExecute(storeName,mode,func){return new Promise((res,rej)=>{let tran=chatDB.transaction(storeName,mode);let store=tran.objectStore(storeName);let req=func(store);req.onsuccess=()=>res(req.result);req.onerror=()=>rej()})}
+
+//页面加载初始化
+async function initPage(){await initChatDB;loadBaseEmoji();await loadAllUserConfig();await renderAllChatMsg();await loadAllWordGroup();await refreshWordList();await loadAllLocalEmoji();bindInputAutoHeight();bindEnterSend()}
+document.addEventListener("DOMContentLoaded",initPage);
+
+//底部标签切换
+function switchBottomTab(num){document.getElementById("tab0").classList.add("hidden");document.getElementById("tab1").classList.add("hidden");document.getElementById("tab2").classList.add("hidden");document.querySelectorAll("#footNav button").forEach(btn=>{btn.className="flex-1 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"});document.getElementById("tab"+num).classList.remove("hidden");document.querySelectorAll("#footNav button")[num].className="flex-1 py-2.5 text-sm text-pri border-b-2 border-pri transition-colors"}
+
+//加载基础表情
+function loadBaseEmoji(){let box=document.getElementById("tab1");box.innerHTML="";baseEmojiList.forEach(em=>box.innerHTML+=`<span class="text-2xl text-center py-1 cursor-pointer hover:bg-gray-100 rounded transition-colors" onclick="putEmojiToInput('${em}')">${em}</span>`)}
+
+function putEmojiToInput(emoji){let inp=document.getElementById("msgInput");inp.value+=emoji;inp.focus();switchBottomTab(0)}
+
+//输入框自动增高
+function bindInputAutoHeight(){let inp=document.getElementById("msgInput");inp.addEventListener("input",()=>{inp.style.height="auto";inp.style.height=Math.min(inp.scrollHeight,112)+"px"})}
+
+//回车键发送消息
+function bindEnterSend(){let inp=document.getElementById("msgInput");inp.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMyMessage()}})}
+
+//发送我方消息
+async function sendMyMessage(){let text=document.getElementById("msgInput").value.trim();if(!text)return;let msgData={type:"text",sender:"me",content:text,createTime:Date.now(),quoteId:replyMsgId};let mid=await dbExecute("chatMsg","readwrite",s=>s.add(msgData));msgData.id=mid;addMsgToHtml(msgData);document.getElementById("msgInput").value="";document.getElementById("msgInput").style.height="auto";cancelReply();startPartnerAutoReply()}
+
+//渲染消息到页面
+async function addMsgToHtml(data){let wrap=document.getElementById("chatBox");let isSelf=data.sender==="me";let myNick=await getConfig("myNick")||"我";let loverNick=await getConfig("loverNick")||"心上人";let myAv=await getConfig("myAvatar")||"https://picsum.photos/seed/me/200";let loverAv=await getConfig("loverAvatar")||"https://picsum.photos/seed/lover/200";let showNick=isSelf?myNick:loverNick;let showAv=isSelf?myAv:loverAv;let timeStr=new Date(data.createTime).toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit"});let quoteHtml="";if(data.quoteId){let quoteMsg=await dbExecute("chatMsg","readonly",s=>s.get(data.quoteId));if(quoteMsg){let qNick=quoteMsg.sender==="me"?myNick:loverNick;let qCon=quoteMsg.type==="img"?"[图片表情包]":quoteMsg.content;quoteHtml=`<div class="bg-black/5 rounded p-1.5 text-xs mb-1"><p class="text-gray-600">${qNick}</p><p class="truncate text-gray-500">${qCon}</p></div>`}}let contentHtml=data.type==="img"?`<img src="${data.content}" alt="表情包" class="max-w-[180px] rounded-lg">`:`<p class="break-words text-sm">${data.content}</p>`;let htmlStr=`<div class="flex ${isSelf?'justify-end':'justify-start'} mb-3.5"><div class="flex ${isSelf?'flex-row-reverse':''} items-end gap-2"><img src="${showAv}" alt="${showNick}" class="w-8 h-8 rounded-full object-cover"><div class="max-w-[68%]"><div class="text-xs text-gray-400 ${isSelf?'text-right':''} mb-1">${showNick} ${timeStr}</div><div class="${isSelf?'bg-pri text-white chat-right':'bg-white text-gray-800 chat-left'} px-3 py-2 shadow-sm">${quoteHtml}${contentHtml}</div><div class="flex ${isSelf?'justify-end':''} gap-3 mt-1.5 text-xs text-gray-400"><span onclick="quoteChatMsg(${data.id})" class="hover:text-gray-600 cursor-pointer">引用回复</span><span onclick="deleteSingleMsg(${data.id})" class="hover:text-red-500 cursor-pointer">删除消息</span></div></div></div></div>`;wrap.insertAdjacentHTML("beforeend",htmlStr);wrap.scrollTop=wrap.scrollHeight}
+
+//加载所有聊天记录
+async function renderAllChatMsg(){let allMsg=await dbExecute("chatMsg","readonly",s=>s.getAll());allMsg.sort((a,b)=>a.createTime-b.createTime);document.getElementById("chatBox").innerHTML="";if(allMsg.length===0){document.getElementById("chatBox").innerHTML=`<div class="text-center text-gray-400 py-12 text-sm">昼月·私语<br>专属二人私密聊天空间<br>所有数据仅留存本地浏览器<br>永远不会上传到任何服务器</div>`;return}allMsg.forEach(item=>addMsgToHtml(item))}
+
+//删除单条消息
+async function deleteSingleMsg(mid){if(!confirm("确定删除这条聊天消息？"))return;await dbExecute("chatMsg","readwrite",s=>s.delete(mid));renderAllChatMsg()}
+
+//引用回复消息
+async function quoteChatMsg(mid){replyMsgId=mid;let msg=await dbExecute("chatMsg","readonly",s=>s.get(mid));let name=msg.sender==="me"?(await getConfig("myNick")||"我"):(await getConfig("loverNick")||"心上人");let cont=msg.type==="img"?"[图片表情包]":msg.content;document.getElementById("replyUserName").innerText=name;document.getElementById("replyText").innerText=cont;document.getElementById("replyTip").classList.remove("hidden");document.getElementById("msgInput").focus()}
+
+function cancelReply(){replyMsgId=null;document.getElementById("replyTip").classList.add("hidden")}
+
+//自动对方字卡回复逻辑
+async function startPartnerAutoReply(){if(timerAutoReply)clearInterval(timerAutoReply);let minNum=parseInt(document.getElementById("replyMinCount").value)||1;let maxNum=parseInt(document.getElementById("replyMaxCount").value)||3;let fastSec=parseInt(document.getElementById("fastReplyTime").value)||2;let slowMin=parseInt(document.getElementById("slowReplyTime").value)||3;let totalDelay=Math.floor(Math.random()*(slowMin*60-fastSec)+fastSec)*1000;let sendCount=Math.floor(Math.random()*(maxNum-minNum+1))+minNum;let singleDelay=totalDelay/sendCount;let nowNum=0;timerAutoReply=setInterval(async()=>{nowNum++;if(nowNum>sendCount){clearInterval(timerAutoReply);timerAutoReply=null;return;}await sendLoverWordReply()},singleDelay)}
+
+//发送对方字卡回复
+async function sendLoverWordReply(){let allWord=await dbExecute("wordCard","readonly",s=>s.getAll());let replyText="";if(allWord.length<=0){let defaultWordArr=["嗯嗯","好哒","知道啦","哦哦哦","嘿嘿","可以哒","没问题","收到啦","嗯嗯嗯","好的呀","我知道了","哈哈","哈哈哈","嗯嗯好","好哦","哦","嗯呢","是的呢","对呀","没错","就是这样"];replyText=defaultWordArr[Math.floor(Math.random()*defaultWordArr.length)]}else{let randomWord=allWord[Math.floor(Math.random()*allWord.length)];replyText=randomWord.cardText}let replyMsg={type:"text",sender:"lover",content:replyText,createTime:Date.now(),quoteId:null};let newId=await dbExecute("chatMsg","readwrite",s=>s.add(replyMsg));replyMsg.id=newId;addMsgToHtml(replyMsg)}
+
+//本地表情包功能
+async function loadAllLocalEmoji(){let allEm=await dbExecute("localEmoji","readonly",s=>s.getAll());let box=document.getElementById("emojiContainer");box.innerHTML="";allEm.forEach(item=>box.innerHTML+=`<div class="relative group"><img src="${item.emData}" alt="表情包" class="w-full aspect-square rounded-lg cursor-pointer hover:opacity-90 transition-opacity" onclick="sendEmojiChat(${item.eid})"><i class="ri-delete-bin-5-fill absolute top-0 right-0 text-red-500 opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer" onclick="delLocalEmoji(${item.eid})"></i></div>`)}
+
+async function uploadLocalEmoji(e){let files=e.target.files;for(let f of files){if(!f.type.startsWith("image/"))continue;let reader=new FileReader;reader.onload=async(res)=>{await dbExecute("localEmoji","readwrite",s=>s.add({emData:res.target.result}));loadAllLocalEmoji()};reader.readAsDataURL(f)}e.target.value=""}
+
+async function sendEmojiChat(eid){let emData=await dbExecute("localEmoji","readonly",s=>s.get(eid));let msg={type:"img",sender:"me",content:emData.emData,createTime:Date.now(),quoteId:replyMsgId};let mid=await dbExecute("chatMsg","readwrite",s=>s.add(msg));msg.id=mid;addMsgToHtml(msg);cancelReply();startPartnerAutoReply();switchBottomTab(0)}
+
+async function delLocalEmoji(eid){if(!confirm("确定删除这个表情包？"))return;await dbExecute("localEmoji","readwrite",s=>s.delete(eid));loadAllLocalEmoji()}
+
+//字卡分组切换
+function switchWordTab(num){document.getElementById("wordTab0").classList.add("hidden");document.getElementById("wordTab1").classList.add("hidden");document.getElementById("wordTab2").classList.add("hidden");document.querySelectorAll("#wordCardPopup button").forEach(btn=>{btn.className="flex-1 py-2.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"});document.getElementById("wordTab"+num).classList.remove("hidden");document.querySelectorAll("#wordCardPopup button")[num].className="flex-1 py-2.5 text-sm text-pri border-b-2 border-pri transition-colors"}
+
+//加载所有字卡分组
+async function loadAllWordGroup(){let allGroup=await dbExecute("wordGroup","readonly",s=>s.getAll());let groupHtml=document.getElementById("groupShowList");let groupSel=document.getElementById("chooseWordGroup");groupHtml.innerHTML="";groupSel.innerHTML="";allGroup.forEach(g=>{groupHtml.innerHTML+=`<div class="flex justify-between items-center bg-gray-50 rounded-lg p-2.5 hover:bg-gray-100 transition-colors"><span class="text-sm">${g.gname}</span><div class="flex gap-2"><button onclick="selectGroup('${g.gid}')" class="text-pri hover:text-pri/80"><i class="ri-edit-line"></i></button>${g.gid==="defaultGroup"?"":`<button onclick="removeWordGroup('${g.gid}')" class="text-red-400 hover:text-red-500"><i class="ri-delete-bin-line"></i></button>`}</div></div>`;groupSel.innerHTML+=`<option value="${g.gid}">${g.gname}</option>`});nowSelectGroup=document.getElementById("chooseWordGroup").value||"defaultGroup"}
+
+//选择分组
+function selectGroup(gid){nowSelectGroup=gid;document.getElementById("chooseWordGroup").value=gid;switchWordTab(1);refreshWordList()}
+
+//新建字卡分组
+async function createWordGroup(){let name=document.getElementById("newGroupInput").value.trim();if(!name)return;let gid="group_"+Date.now();await dbExecute("wordGroup","readwrite",s=>s.add({gid,gname:name}));document.getElementById("newGroupInput").value="";loadAllWordGroup()}
+
+//删除字卡分组
+async function removeWordGroup(gid){if(!confirm("删除分组会清空分组内所有字卡！"))return;await dbExecute("wordGroup","readwrite",s=>s.delete(gid));let allWord=await dbExecute("wordCard","readonly",s=>s.getAll());let delWordList=allWord.filter(w=>w.groupID===gid);for(let w of delWordList)await dbExecute("wordCard","readwrite",s=>s.delete(w.wid));loadAllWordGroup();refreshWordList()}
+
+//刷新当前分组字卡
+async function refreshWordList(){nowSelectGroup=document.getElementById("chooseWordGroup").value;let wordList=await dbExecute("wordCard","readonly",s=>s.index("groupID").getAll(nowSelectGroup));let showBox=document.getElementById("wordShowList");showBox.innerHTML="";if(wordList.length===0){showBox.innerHTML=`<p class="text-center text-gray-400 text-sm py-4">暂无字卡，请添加</p>`;return}wordList.forEach(w=>showBox.innerHTML+=`<div class="flex justify-between items-center bg-gray-50 rounded-lg p-2.5 hover:bg-gray-100 transition-colors"><span class="text-sm truncate flex-1">${w.cardText}</span><i class="ri-delete-bin-line text-red-400 cursor-pointer hover:text-red-500" onclick="deleteOneWord(${w.wid})"></i></div>`)}
+
+//添加单条字卡
+async function addOneWordCard(){let text=document.getElementById("addSingleWord").value.trim();if(!text)return;try{await dbExecute("wordCard","readwrite",s=>s.add({groupID:nowSelectGroup,cardText:text}))}catch{alert("字卡已存在，自动查重拦截");return}document.getElementById("addSingleWord").value="";refreshWordList()}
+
+//删除单条字卡
+async function deleteOneWord(wid){if(!confirm("确定删除这条字卡？"))return;await dbExecute("wordCard","readwrite",s=>s.delete(wid));refreshWordList()}
+
+//批量导入字卡
+function openBatchWordImport(){document.getElementById("batchWordPop").classList.remove("hidden")}
+function closeBatchWord(){document.getElementById("batchWordPop").classList.add("hidden");document.getElementById("batchWordText").value=""}
+
+async function confirmBatchAddWord(){let allText=document.getElementById("batchWordText").value;let textArr=allText.split("\n").map(v=>v.trim()).filter(v=>v);if(textArr.length===0){alert("请输入要导入的字卡内容");return}let success=0,repeat=0;let existAllWord=await dbExecute("wordCard","readonly",s=>s.getAll());let textSet=new Set(existAllWord.map(item=>item.cardText));for(let t of textArr){if(textSet.has(t)){repeat++;continue}await dbExecute("wordCard","readwrite",s=>s.add({groupID:nowSelectGroup,cardText:t}));textSet.add(t);success++}alert(`导入完成：成功${success}条，重复${repeat}条`);closeBatchWord();refreshWordList()}
+
+//保存自动回复配置
+async function saveReplyConfig(){let minNum=parseInt(document.getElementById("replyMinCount").value)||1;let maxNum=parseInt(document.getElementById("replyMaxCount").value)||3;let fastSec=parseInt(document.getElementById("fastReplyTime").value)||2;let slowMin=parseInt(document.getElementById("slowReplyTime").value)||3;if(minNum>maxNum){alert("最小回复次数不能大于最大回复次数");return}if(fastSec>slowMin*60){alert("最快回复时长不能大于最慢回复时长");return}await setConfig("replyMin",minNum);await setConfig("replyMax",maxNum);await setConfig("replyFastSec",fastSec);await setConfig("replySlowMin",slowMin);alert("自动回复参数保存成功")}
+
+//配置读写工具
+async function getConfig(key){let res=await dbExecute("userConfig","readonly",s=>s.get(key));return res?res.value:""}
+async function setConfig(key,val){await dbExecute("userConfig","readwrite",s=>s.put({cfgKey:key,value:val}))}
+
+//加载所有用户配置
+async function loadAllUserConfig(){document.getElementById("myNickName").value=await getConfig("myNick")||"我";document.getElementById("setPartnerName").value=await getConfig("loverNick")||"心上人";document.getElementById("setPartnerState").value=await getConfig("loverState")||"在线";document.getElementById("replyMinCount").value=await getConfig("replyMin")||1;document.getElementById("replyMaxCount").value=await getConfig("replyMax")||3;document.getElementById("fastReplyTime").value=await getConfig("replyFastSec")||2;document.getElementById("slowReplyTime").value=await getConfig("replySlowMin")||3;let themeCol=await getConfig("themeColor");if(themeCol){document.getElementById("themeMainColor").value=themeCol;document.documentElement.style.setProperty("--tw-color-pri",themeCol)}document.getElementById("topNavColor").value=await getConfig("topBarColor")||"#ffffff";document.getElementById("footNavColor").value=await getConfig("footBarColor")||"#ffffff";document.getElementById("chatBgTheme").value=await getConfig("chatBgColor")||"#f3f4f6";refreshSkinStyle();let myAv=await getConfig("myAvatar");if(myAv)document.getElementById("myHeadAvatar").src=myAv;let loverAv=await getConfig("loverAvatar");if(loverAv){document.getElementById("partnerAvatar").src=loverAv;document.getElementById("bigPartnerAvatar").src=loverAv}document.getElementById("partnerNick").innerText=await getConfig("loverNick")||"心上人";document.getElementById("partnerState").innerText=await getConfig("loverState")||"在线"}
+
+//更换头像
+async function changeMyAvatar(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader;reader.onload=async(res)=>{let url=res.target.result;document.getElementById("myHeadAvatar").src=url;await setConfig("myAvatar",url)};reader.readAsDataURL(file);e.target.value=""}
+
+async function editPartnerAvatar(e){let file=e.target.files[0];if(!file)return;let reader=new FileReader;reader.onload=async(res)=>{let url=res.target.result;document.getElementById("partnerAvatar").src=url;document.getElementById("bigPartnerAvatar").src=url;await setConfig("loverAvatar",url)};reader.readAsDataURL(file);e.target.value=""}
+
+//对方信息弹窗
+function openPartnerSet(){document.getElementById("partnerPopup").classList.remove("hidden")}
+function closePartnerSet(){document.getElementById("partnerPopup").classList.add("hidden")}
+
+async function savePartnerInfo(){let n=document.getElementById("setPartnerName").value.trim()||"心上人";let s=document.getElementById("setPartnerState").value.trim()||"在线";await setConfig("loverNick",n);await setConfig("loverState",s);document.getElementById("partnerNick").innerText=n;document.getElementById("partnerState").innerText=s;closePartnerSet();renderAllChatMsg()}
+
+//全局设置弹窗
+function openGlobalSet(){document.getElementById("globalSetPopup").classList.remove("hidden")}
+function closeGlobalSet(){document.getElementById("globalSetPopup").classList.add("hidden")}
+
+async function saveAllGlobalSetting(){await setConfig("myNick",document.getElementById("myNickName").value.trim()||"我");await setConfig("themeColor",document.getElementById("themeMainColor").value);await setConfig("topBarColor",document.getElementById("topNavColor").value);await setConfig("footBarColor",document.getElementById("footNavColor").value);await setConfig("chatBgColor",document.getElementById("chatBgTheme").value);updateThemeColor();refreshSkinStyle();alert("所有设置已保存生效");closeGlobalSet();renderAllChatMsg()}
+
+//皮肤主题修改
+function setThemeColor(color){document.getElementById("themeMainColor").value=color;updateThemeColor()}
+
+function updateThemeColor(){let c=document.getElementById("themeMainColor").value;document.documentElement.style.setProperty("--tw-color-pri",c);document.querySelectorAll(".bg-pri").forEach(el=>el.style.backgroundColor=c);document.querySelectorAll(".text-pri").forEach(el=>el.style.color=c);document.querySelectorAll(".border-pri").forEach(el=>el.style.borderColor=c);document.querySelectorAll(".ring-pri\\/30").forEach(el=>el.style.setProperty("--tw-ring-color",c+"4d"))}
+
+function refreshSkinStyle(){document.getElementById("topNav").style.backgroundColor=document.getElementById("topNavColor").value;document.getElementById("footNav").style.backgroundColor=document.getElementById("footNavColor").value;document.getElementById("chatBox").style.backgroundColor=document.getElementById("chatBgTheme").value}
+
+//数据导出
+async function exportAllLocalData(){let msgData=await dbExecute("chatMsg","readonly",s=>s.getAll());let groupData=await dbExecute("wordGroup","readonly",s=>s.getAll());let wordData=await dbExecute("wordCard","readonly",s=>s.getAll());let emojiData=await dbExecute("localEmoji","readonly",s=>s.getAll());let configData=await dbExecute("userConfig","readonly",s=>s.getAll());let fullData={version:"1.0",chatMsg:msgData,wordGroup:groupData,wordCard:wordData,localEmoji:emojiData,userConfig:configData,backupTime:new Date().toLocaleString()};let blob=new Blob([JSON.stringify(fullData,null,2)],{type:"application/json"});let url=URL.createObjectURL(blob);let a=document.createElement("a");a.href=url;a.download=`昼月私语_完整私密备份_${new Date().toLocaleDateString('zh-CN').replace(/\//g,'-')}.json`;a.click();URL.revokeObjectURL(url)}
+
+//数据导入
+async function importAllLocalData(e){let file=e.target.files[0];if(!file||!confirm("导入会覆盖当前所有本地聊天数据、设置、字卡！确定继续？"))return;let reader=new FileReader;reader.onload=async(res)=>{try{let data=JSON.parse(res.target.result);if(!data.version||!data.chatMsg||!data.wordGroup||!data.wordCard||!data.localEmoji||!data.userConfig){throw new Error("无效的备份文件格式")}await clearAllDBTable();for(let m of data.chatMsg)await dbExecute("chatMsg","readwrite",s=>s.put(m));for(let g of data.wordGroup)await dbExecute("wordGroup","readwrite",s=>s.put(g));for(let w of data.wordCard)await dbExecute("wordCard","readwrite",s=>s.put(w));for(let e of data.localEmoji)await dbExecute("localEmoji","readwrite",s=>s.put(e));for(let c of data.userConfig)await dbExecute("userConfig","readwrite",s=>s.put(c));alert("数据导入成功，页面自动刷新");location.reload()}catch(err){alert("导入失败："+err.message)}};reader.readAsText(file);e.target.value=""}
+
+//清空所有数据表
+async function clearAllDBTable(){await dbExecute("chatMsg","readwrite",s=>s.clear());await dbExecute("wordGroup","readwrite",s=>s.clear());await dbExecute("wordCard","readwrite",s=>s.clear());await dbExecute("localEmoji","readwrite",s=>s.clear());await dbExecute("userConfig","readwrite",s=>s.clear())}
+
+//清空全部本地数据
+async function clearAllBrowserData(){if(!confirm("确定清空浏览器内所有昼月私语私密数据？此操作不可恢复！"))return;await clearAllDBTable();alert("所有本地私密数据已清空");location.reload()}
+
+//字卡面板开关
+function openWordCardPanel(){document.getElementById("wordCardPopup").classList.remove("hidden")}
+function closeWordCardPanel(){document.getElementById("wordCardPopup").classList.remove("hidden")}
+
+//点击模态框背景关闭
+document.getElementById("partnerPopup").addEventListener("click",e=>{if(e.target===e.currentTarget)closePartnerSet()});
+document.getElementById("wordCardPopup").addEventListener("click",e=>{if(e.target===e.currentTarget)closeWordCardPanel()});
+document.getElementById("batchWordPop").addEventListener("click",e=>{if(e.target===e.currentTarget)closeBatchWord()});
+document.getElementById("globalSetPopup").addEventListener("click",e=>{if(e.target===e.currentTarget)closeGlobalSet()});
+
+//页面可见性检测，后台暂停自动回复
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&timerAutoReply){clearInterval(timerAutoReply);timerAutoReply=null}});
+</script>
+</body>
+</html>
